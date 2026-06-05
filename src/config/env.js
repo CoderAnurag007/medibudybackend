@@ -18,7 +18,10 @@ export const env = {
     accessExpires: process.env.JWT_ACCESS_EXPIRES ?? '15m',
     refreshExpires: process.env.JWT_REFRESH_EXPIRES ?? '7d',
   },
-  corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
+  corsOrigins: (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean),
   lowStockThreshold: Number(process.env.LOW_STOCK_THRESHOLD ?? 100),
   expiryAlertDays: Number(process.env.EXPIRY_ALERT_DAYS ?? 90),
   isProd: process.env.NODE_ENV === 'production',
