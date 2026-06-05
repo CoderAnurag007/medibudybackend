@@ -3,7 +3,7 @@ import { sendSuccess } from '../utils/response.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const list = asyncHandler(async (req, res) => {
-  const result = await medicineService.listMedicines(req.query);
+  const result = await medicineService.listMedicines(req.query, req.user);
   sendSuccess(res, result.items, result.meta);
 });
 
@@ -13,7 +13,7 @@ export const getById = asyncHandler(async (req, res) => {
 });
 
 export const create = asyncHandler(async (req, res) => {
-  const item = await medicineService.createMedicine(req.body, req.user.id);
+  const item = await medicineService.createMedicine(req.body, req.user);
   sendSuccess(res, { item }, null, 201);
 });
 

@@ -4,11 +4,12 @@ import { StockStatus } from '../constants/enums.js';
 export const listMedicinesSchema = z.object({
   query: z.object({
     page: z.coerce.number().int().min(1).default(1),
-    limit: z.coerce.number().int().min(1).max(100).default(20),
+    limit: z.coerce.number().int().min(1).max(200).default(20),
     search: z.string().trim().optional(),
     category: z.string().trim().optional(),
     minStock: z.coerce.number().int().min(0).optional(),
     stockStatus: z.enum(Object.values(StockStatus)).optional(),
+    distributorId: z.string().uuid().optional(),
     sortBy: z.enum(['name', 'quantity', 'expiryDate', 'priceMinor', 'createdAt']).default('name'),
     sortOrder: z.enum(['asc', 'desc']).default('asc'),
   }),

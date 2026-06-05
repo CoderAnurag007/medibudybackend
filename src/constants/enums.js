@@ -12,8 +12,16 @@ export const StockStatus = {
   OUT_OF_STOCK: 'out_of_stock',
 };
 
+export const OrderType = {
+  PHARMACY_ORDER: 'pharmacy_order',
+  PROCUREMENT: 'procurement',
+};
+
 export const OrderStatus = {
   PENDING: 'pending',
+  ACCEPTED: 'accepted',
+  REJECTED: 'rejected',
+  OUT_OF_STOCK: 'out_of_stock',
   PROCESSING: 'processing',
   IN_TRANSIT: 'in_transit',
   DELIVERED: 'delivered',
@@ -36,6 +44,9 @@ export const UI_BADGE_BY_ORDER = {
   [OrderStatus.DELIVERED]: { status: 'success', statusText: 'Delivered' },
   [OrderStatus.IN_TRANSIT]: { status: 'info', statusText: 'In Transit' },
   [OrderStatus.PROCESSING]: { status: 'warning', statusText: 'Processing' },
+  [OrderStatus.ACCEPTED]: { status: 'info', statusText: 'Accepted' },
   [OrderStatus.PENDING]: { status: 'neutral', statusText: 'Pending' },
+  [OrderStatus.REJECTED]: { status: 'error', statusText: 'Rejected' },
+  [OrderStatus.OUT_OF_STOCK]: { status: 'error', statusText: 'Out of Stock' },
   [OrderStatus.CANCELLED]: { status: 'error', statusText: 'Cancelled' },
 };

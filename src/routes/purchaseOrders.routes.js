@@ -14,14 +14,14 @@ const router = Router();
 
 router.use(authenticate);
 
-router.get('/', validate(listOrdersSchema), poController.list);
+router.get('/', validate(listOrdersSchema), poController.listProcurement);
 router.get('/:id', validate(orderIdSchema), poController.getById);
 
 router.post(
   '/',
   authorize(UserRole.ADMIN, UserRole.DISTRIBUTOR),
   validate(createOrderSchema),
-  poController.create,
+  poController.createProcurement,
 );
 
 router.patch(

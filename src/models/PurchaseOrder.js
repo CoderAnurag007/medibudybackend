@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { postgresFriendlyPlugin } from './plugins/postgresFriendly.js';
-import { OrderStatus } from '../constants/enums.js';
+import { OrderStatus, OrderType } from '../constants/enums.js';
 
 const orderItemSchema = new mongoose.Schema(
   {
@@ -18,6 +18,12 @@ const orderItemSchema = new mongoose.Schema(
 const purchaseOrderSchema = new mongoose.Schema(
   {
     orderNumber: { type: String, required: true, unique: true, index: true },
+    orderType: {
+      type: String,
+      enum: Object.values(OrderType),
+      default: OrderType.PHARMACY_ORDER,
+      index: true,
+    },
     customerName: { type: String, required: false, trim: true, default: null, index: true },
     supplierId: { type: String, default: null, index: true },
     status: {
@@ -30,7 +36,9 @@ const purchaseOrderSchema = new mongoose.Schema(
     itemCount: { type: Number, required: true, min: 1 },
     totalMinor: { type: Number, required: true, min: 0 },
     notes: { type: String, trim: true, default: null },
+    distributorId: { type: String, default: null, index: true },
     createdById: { type: String, required: true, index: true },
+    createdByRole: { type: String, default: null, index: true },
     statusUpdatedAt: { type: Date, default: Date.now },
   },
   { collection: 'purchase_orders' },

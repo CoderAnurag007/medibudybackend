@@ -7,7 +7,7 @@ import { Supplier } from '../models/Supplier.js';
 import { PurchaseOrder } from '../models/PurchaseOrder.js';
 import { RefreshToken } from '../models/RefreshToken.js';
 import { StockAdjustment } from '../models/StockAdjustment.js';
-import { UserRole, OrderStatus } from '../constants/enums.js';
+import { UserRole, OrderStatus, OrderType } from '../constants/enums.js';
 import { toMinorUnits, deriveStockStatus } from '../utils/stockStatus.js';
 
 const DEMO_PASSWORD = 'password123';
@@ -44,9 +44,11 @@ async function seed() {
   ]);
 
   const admin = users.find((u) => u.role === UserRole.ADMIN);
+  const distributor = users.find((u) => u.role === UserRole.DISTRIBUTOR);
+  const pharmacist = users.find((u) => u.role === UserRole.PHARMACIST);
 
   const medDocs = await Medicine.insertMany(
-    medicines.map((m) => ({
+    medicines.map((m, i) => ({
       sku: m.sku,
       name: m.name,
       batchNumber: m.batch,
@@ -55,7 +57,8 @@ async function seed() {
       priceMinor: toMinorUnits(m.price),
       expiryDate: new Date(m.exp),
       stockStatus: deriveStockStatus(m.qty),
-      createdById: admin._id,
+      createdById: i < 4 ? distributor._id : admin._id,
+      distributorId: i < 4 ? distributor._id : null,
     })),
   );
 
@@ -69,20 +72,19 @@ async function seed() {
     },
   ]);
 
-  const orders = [
-    { num: 'ORD-9981', customer: 'City Medical Store', items: [{ med: 0, qty: 12 }], total: 8420, status: OrderStatus.DELIVERED },
-    { num: 'ORD-9980', customer: 'Apollo Pharmacy #42', items: [{ med: 1, qty: 7 }], total: 3150, status: OrderStatus.IN_TRANSIT },
-    { num: 'ORD-9979', customer: 'Green Cross Healthcare', items: [{ med: 4, qty: 23 }], total: 15800, status: OrderStatus.PROCESSING },
-    { num: 'ORD-9978', customer: 'MedPlus – Sector 18', items: [{ med: 3, qty: 5 }], total: 2100, status: OrderStatus.PENDING },
+  const pharmacyOrders = [
+    { num: 'PHO-10001', customer: pharmacist.name, items: [{ med: 1, qty: 7 }], total: 3150, status: OrderStatus.PENDING },
+    { num: 'PHO-10002', customer: pharmacist.name, items: [{ med: 3, qty: 5 }], total: 2100, status: OrderStatus.ACCEPTED },
   ];
 
-  for (const o of orders) {
+  for (const o of pharmacyOrders) {
     const lineItems = o.items.map(({ med, qty }) => {
       const m = medDocs[med];
       return {
         medicineId: m._id,
         sku: m.sku,
         medicineName: m.name,
+        batchNumber: m.batchNumber,
         quantity: qty,
         unitPriceMinor: m.priceMinor,
         lineTotalMinor: m.priceMinor * qty,
@@ -91,20 +93,55 @@ async function seed() {
     const itemCount = lineItems.reduce((s, i) => s + i.quantity, 0);
     await PurchaseOrder.create({
       orderNumber: o.num,
+      orderType: OrderType.PHARMACY_ORDER,
       customerName: o.customer,
-      supplierId: supplier._id,
+      distributorId: distributor._id,
       status: o.status,
       items: lineItems,
       itemCount,
       totalMinor: toMinorUnits(o.total),
-      createdById: admin._id,
+      createdById: pharmacist._id,
+      createdByRole: UserRole.PHARMACIST,
+    });
+  }
+
+  const procurementOrders = [
+    { num: 'PO-10001', items: [{ med: 0, qty: 50 }], total: 4250, status: OrderStatus.PENDING },
+  ];
+
+  for (const o of procurementOrders) {
+    const lineItems = o.items.map(({ med, qty }) => {
+      const m = medDocs[med];
+      return {
+        medicineId: m._id,
+        sku: m.sku,
+        medicineName: m.name,
+        batchNumber: m.batchNumber,
+        quantity: qty,
+        unitPriceMinor: m.priceMinor,
+        lineTotalMinor: m.priceMinor * qty,
+      };
+    });
+    const itemCount = lineItems.reduce((s, i) => s + i.quantity, 0);
+    await PurchaseOrder.create({
+      orderNumber: o.num,
+      orderType: OrderType.PROCUREMENT,
+      customerName: distributor.name,
+      supplierId: supplier._id,
+      distributorId: distributor._id,
+      status: o.status,
+      items: lineItems,
+      itemCount,
+      totalMinor: toMinorUnits(o.total),
+      createdById: distributor._id,
+      createdByRole: UserRole.DISTRIBUTOR,
     });
   }
 
   console.log('\nSeed complete.\n');
   console.log('Demo accounts (password: password123):');
   users.forEach((u) => console.log(`  ${u.role.padEnd(12)} ${u.email}`));
-  console.log(`\nMedicines: ${medDocs.length} | Suppliers: 1 | Orders: ${orders.length}\n`);
+  console.log(`\nMedicines: ${medDocs.length} | Suppliers: 1 | Pharmacy orders: ${pharmacyOrders.length} | PO: ${procurementOrders.length}\n`);
 
   await mongoose.disconnect();
 }

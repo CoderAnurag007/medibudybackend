@@ -20,6 +20,7 @@ const medicineSchema = new mongoose.Schema(
     },
     lowStockThreshold: { type: Number, default: null },
     isActive: { type: Boolean, default: true },
+    distributorId: { type: String, default: null, index: true },
     createdById: { type: String, default: null },
   },
   { collection: 'medicines' },
