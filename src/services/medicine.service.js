@@ -54,7 +54,7 @@ async function mapMedicinesWithDistributors(docs) {
   return docs.map((doc) => toMedicineDto(doc, names.get(doc.distributorId) ?? null));
 }
 
-function buildListFilter(query, user) {
+async function buildListFilter(query, user) {
   const filter = { isActive: true };
 
   if (user?.role === UserRole.DISTRIBUTOR) {
@@ -72,7 +72,15 @@ function buildListFilter(query, user) {
   if (query.stockStatus) filter.stockStatus = query.stockStatus;
   if (query.search) {
     const regex = new RegExp(query.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    filter.$or = [{ name: regex }, { sku: regex }, { batchNumber: regex }];
+    const or = [{ name: regex }, { sku: regex }, { batchNumber: regex }];
+    if ([UserRole.PHARMACIST, UserRole.ADMIN].includes(user?.role)) {
+      const distributors = await User.find({ role: UserRole.DISTRIBUTOR, name: regex })
+        .select('_id')
+        .lean();
+      const ids = distributors.map((d) => d._id);
+      if (ids.length) or.push({ distributorId: { $in: ids } });
+    }
+    filter.$or = or;
   }
 
   return filter;
@@ -88,7 +96,7 @@ export async function listMedicines(query, user) {
 
   await syncProcurementInventoryForUser(user);
 
-  const filter = buildListFilter(query, user);
+  const filter = await buildListFilter(query, user);
   const sort = { [sortBy]: sortOrder === 'desc' ? -1 : 1 };
   const skip = (page - 1) * limit;
 

@@ -169,6 +169,24 @@ async function validatePharmacyStock(order) {
   }
 }
 
+function validatePharmacyOrderItems(items, medMap) {
+  const totals = new Map();
+  for (const item of items) {
+    const med = medMap.get(item.medicineId);
+    if (!med) throw ApiError.badRequest('One or more medicines not found');
+    if (item.quantity < 1) throw ApiError.badRequest('Quantity must be at least 1');
+    totals.set(item.medicineId, (totals.get(item.medicineId) ?? 0) + item.quantity);
+  }
+  for (const [medicineId, totalQty] of totals) {
+    const med = medMap.get(medicineId);
+    if (med.quantity < totalQty) {
+      throw ApiError.badRequest(
+        `Insufficient stock for ${med.name} (requested ${totalQty}, available ${med.quantity})`,
+      );
+    }
+  }
+}
+
 function defaultProcurementExpiry() {
   const d = new Date();
   d.setFullYear(d.getFullYear() + 1);
@@ -339,25 +357,42 @@ export async function createPharmacyOrder(body, user) {
     throw ApiError.badRequest('Pharmacy orders must use catalog medicines only');
   }
 
-  const { medicines, medMap } = await loadCatalogMedicines(catalogIds, user, OrderType.PHARMACY_ORDER);
-  const distributorId = resolveDistributorId({ body, user, medicines, orderType: OrderType.PHARMACY_ORDER });
-  const { lineItems, totalMinor } = buildLineItems(body.items, medMap);
+  const { medMap } = await loadCatalogMedicines(catalogIds, user, OrderType.PHARMACY_ORDER);
+  validatePharmacyOrderItems(body.items, medMap);
 
-  const doc = await PurchaseOrder.create({
-    orderNumber: await nextOrderNumber(OrderType.PHARMACY_ORDER),
-    orderType: OrderType.PHARMACY_ORDER,
-    customerName: body.customerName?.trim() || user.name,
-    distributorId,
-    status: OrderStatus.PENDING,
-    items: lineItems,
-    itemCount: lineItems.reduce((s, i) => s + i.quantity, 0),
-    totalMinor,
-    notes: body.notes ?? null,
-    createdById: user.id,
-    createdByRole: user.role,
-  });
+  const byDistributor = new Map();
+  for (const item of body.items) {
+    const med = medMap.get(item.medicineId);
+    if (!med?.distributorId) {
+      throw ApiError.badRequest(
+        `Medicine ${med?.name ?? 'item'} is not available from a distributor`,
+      );
+    }
+    const list = byDistributor.get(med.distributorId) ?? [];
+    list.push(item);
+    byDistributor.set(med.distributorId, list);
+  }
 
-  return enrichOrderDto(doc.toObject());
+  const orders = [];
+  for (const [distributorId, items] of byDistributor) {
+    const { lineItems, totalMinor } = buildLineItems(items, medMap);
+    const doc = await PurchaseOrder.create({
+      orderNumber: await nextOrderNumber(OrderType.PHARMACY_ORDER),
+      orderType: OrderType.PHARMACY_ORDER,
+      customerName: body.customerName?.trim() || user.name,
+      distributorId,
+      status: OrderStatus.PENDING,
+      items: lineItems,
+      itemCount: lineItems.reduce((s, i) => s + i.quantity, 0),
+      totalMinor,
+      notes: body.notes ?? null,
+      createdById: user.id,
+      createdByRole: user.role,
+    });
+    orders.push(await enrichOrderDto(doc.toObject()));
+  }
+
+  return orders;
 }
 
 export async function createProcurementOrder(body, user) {

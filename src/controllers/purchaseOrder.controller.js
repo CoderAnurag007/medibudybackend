@@ -35,8 +35,8 @@ export const createProcurement = asyncHandler(async (req, res) => {
 });
 
 export const createPharmacy = asyncHandler(async (req, res) => {
-  const order = await poService.createPharmacyOrder(req.body, req.user);
-  sendSuccess(res, { order }, null, 201);
+  const orders = await poService.createPharmacyOrder(req.body, req.user);
+  sendSuccess(res, { orders, order: orders[0] ?? null }, null, 201);
 });
 
 export const updateStatus = asyncHandler(async (req, res) => {
